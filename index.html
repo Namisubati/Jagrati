@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>For You</title>
+<style>
+html,body{margin:0;height:100%;background:#0d000a;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<audio id="music" src="music.mp3" loop></audio>
+<style>
+#gate{position:fixed;inset:0;background:#0d000a;font-family:monospace;color:#ff2bd6}
+#rain{position:absolute;inset:0}
+.box{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:260px;padding:24px;background:#1a0014;border:1px solid #ff2bd6;border-radius:12px;text-align:center;font-size:18px}
+.box button{font:bold 18px monospace;padding:10px 26px;margin:8px;background:#ff2bd6;color:#000;border:0;border-radius:8px}
+#gate{text-shadow:0 0 6px #ff2bd6,0 0 14px #ff2bd6}
+.box{box-shadow:0 0 18px #ff2bd6}
+button{box-shadow:0 0 14px #ff2bd6}
+.box button{text-shadow:none}
+[hidden]{display:none!important}
+</style>
+<div id="quiz" hidden style="position:fixed;inset:0;color:#ff2bd6;font-family:monospace;text-shadow:0 0 8px #ff2bd6">
+  <div class="box">
+    <p id="q"></p>
+    <input id="a" placeholder="Write here..." style="width:90%;padding:10px;font:16px monospace;background:#0d000a;color:#ff2bd6;border:1px solid #ff2bd6;border-radius:8px">
+    <button id="next">Next</button>
+  </div>
+</div>
+<div id="lock" hidden style="position:fixed;inset:0;color:#ff2bd6;font-family:monospace;text-shadow:0 0 8px #ff2bd6">
+  <div class="box">
+    <p id="msg">Enter the password 🔒</p>
+    <input id="pw" type="password" autocapitalize="none" style="width:90%;padding:10px;font:16px monospace;background:#0d000a;color:#ff2bd6;border:1px solid #ff2bd6;border-radius:8px">
+    <button id="unlock">Unlock</button>
+  </div>
+</div>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&display=swap" rel="stylesheet">
+<div id="wish" hidden style="position:fixed;inset:0;overflow:auto;background:#0d000a;color:#ffd1dc;font:600 20px/1.5 'Dancing Script',cursive;text-align:center;text-shadow:0 0 10px #ff8fc7">
+  <div style="max-width:420px;margin:auto;padding:12px 24px">
+    <h1>Happy New Year, my love ❤️</h1>
+    <p>I love you so much. You are so precious in my life.</p>
+    <p>I will always be with you. I cannot live without you.</p>
+    <p>You mean everything to me. You are my world.</p>
+    <p>Please never ever leave me.</p>
+    <p>I love you sooo much 💕</p>
+    <p id="count" style="font:bold 22px monospace"></p>
+  </div>
+</div>
+<div id="gate">
+  <canvas id="rain"></canvas>
+  <div class="box" id="ask"><p>Permission to enter the website?</p><button id="enter">Enter</button></div>
+  <div class="box" id="love" hidden><p>Do you love Yami? ❤️</p><button id="yes">Yes</button><button id="no">No</button></div>
+</div>
+<script>
+const WORDS = ["I love you","मैं तुमसे प्यार करता हूँ","Je t'aime","Te amo","愛してる","사랑해","Ti amo","Ich liebe dich","أحبك","ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ","நான் உன்னை காதலிக்கிறேன்","Я тебя люблю"];
+const c = document.getElementById("c"), g = c.getContext("2d");
+let W, H, start = performance.now();
+function size(){ W = c.width = innerWidth; H = c.height = innerHeight; }
+onresize = size; size();
+
+// a point on the 3D heart surface, in the direction (a, b, d)
+function heart(){
+  let a = Math.random()*2-1, b = Math.random()*2-1, d = Math.random()*2-1;
+  const n = Math.hypot(a,b,d) || 1; a/=n; b/=n; d/=n;
+  let lo = 0, hi = 2;
+  for (let i=0;i<20;i++){
+    const r=(lo+hi)/2, x=a*r, y=b*r, z=d*r;
+    const q=x*x+2.25*y*y+z*z-1;
+    if (q*q*q - x*x*z*z*z - 0.1125*y*y*z*z*z < 0) lo=r; else hi=r;
+  }
+  return [a*lo, -d*lo, b*lo];
+}
+const P = Array.from({length:2500}, (_,i) => ({h:heart(), s:Math.random(), i}));
+const T = Array.from({length:60}, (_,i) => ({h:heart(), w:WORDS[i%WORDS.length]}));
+const ease = v => { v = Math.max(0, Math.min(1, v)); return v*v*(3-2*v); };
+
+function view(x,y,z,angle){
+  const X = x*Math.cos(angle) - z*Math.sin(angle);
+  const Z = x*Math.sin(angle) + z*Math.cos(angle);
+  const k = 3/(3+Z), s = Math.min(W,H*0.7)*0.36;
+  return [W/2 + X*s*k, H*0.45 + y*s*k, Z, k];
+}
+
+function draw(now){
+  const t = Math.max(0, now-start)/1000 * 20/dur, angle = t*0.6;
+  const form = ease((t-4)/4), gone = ease((t-16)/4);
+  g.globalAlpha = 1; g.shadowBlur = 0;
+  g.fillStyle = "rgba(13,0,10,0.35)"; g.fillRect(0,0,W,H);   // leaves trails
+  g.fillStyle = "#ff2bd6";
+  for (const p of P){
+    const u = p.s*6.28 + t*0.9;
+    const fx = Math.sin(u + p.i*0.001)*1.6;                 // the flock
+    const fy = Math.sin(fx*2 + t*2)*0.4 + (p.i%50)/120 - 0.2;
+    const fz = Math.cos(u*1.3)*0.8;
+    let x = fx + (p.h[0]-fx)*form;
+    let y = fy + (p.h[1]-fy)*form;
+    let z = fz + (p.h[2]-fz)*form;
+    x += gone*gone*(1+p.s*3);                               // wind
+    y += gone*Math.sin(p.i)*0.8;
+    const [sx,sy,,k] = view(x,y,z,angle*form);
+    g.globalAlpha = (1-gone) * Math.min(1, 0.5*k);
+    g.fillRect(sx, sy, 1.6*k, 1.6*k);
+  }
+  const show = ease((t-8)/2) * (1-gone);
+  if (show > 0){
+    g.textAlign = "center"; g.shadowColor = "#ff2bd6"; g.shadowBlur = 8;
+    T.forEach((w,i) => {
+      const [sx,sy,Z,k] = view(...w.h, angle);
+      if (Z > 0) return;                                    // front side only
+      g.globalAlpha = show * Math.min(1, -Z*2);
+      g.fillStyle = i%4 ? "#ff2bd6" : "#ffb3ef";
+      g.font = 11*k + "px sans-serif";
+      g.fillText(w.w, sx, sy);
+    });
+  }
+  requestAnimationFrame(draw);
+}
+
+// ===== matrix rain + question =====
+const $ = id => document.getElementById(id);
+const rain = $("rain"), r = rain.getContext("2d");
+let drops = [];
+function rainSize(){ rain.width = innerWidth; rain.height = innerHeight;
+  drops = Array.from({length: Math.ceil(innerWidth/16)}, () => Math.random()*-50); }
+rainSize();
+addEventListener("resize", rainSize);
+const timer = setInterval(() => {
+  r.fillStyle = "rgba(13,0,10,0.08)"; r.fillRect(0,0,rain.width,rain.height);
+  r.fillStyle = "#ff2bd6"; r.font = "16px monospace";
+  drops.forEach((y,i) => {
+    r.fillText(String.fromCharCode(0x30A0 + Math.random()*96), i*16, y*16);
+    drops[i] = y*16 > rain.height && Math.random() > 0.97 ? 0 : y+1;
+  });
+}, 50);
+let entered = 0, dur = 18;
+$("enter").onclick = () => {                       // music + 18 second clock start
+  entered = performance.now();
+  $("music").play().catch(() => {});
+  $("ask").hidden = true; $("love").hidden = false;
+};
+function run(e){                                   // the No button escapes
+  e.preventDefault();
+  const b = $("no");
+  document.body.appendChild(b);
+  b.style.cssText = "position:fixed;z-index:9;margin:0;font:bold 18px monospace;padding:10px 26px;background:#ff2bd6;border:0;border-radius:8px";
+  b.style.left = Math.random()*(innerWidth-90) + "px";
+  b.style.top = Math.random()*(innerHeight-60) + "px";
+}
+$("no").addEventListener("pointerdown", run);
+$("no").onclick = run;
+const music = $("music");
+function play(){
+  start = performance.now();
+  dur = Math.max(8, 18 - (start - entered)/1000);  // heart fits the time left
+}
+$("yes").onclick = e => {                          // heart + music start together
+  e.stopPropagation();
+  clearInterval(timer);
+  $("gate").hidden = true; $("no").hidden = true;
+  play();
+  requestAnimationFrame(draw);
+  setTimeout(ask, dur*1000);                          // after the heart is gone
+};
+
+// ===== CHANGE YOUR QUESTIONS HERE =====
+const QUESTIONS = [
+  "What do you think about me?",
+  "What do you feel about me?",
+  "What can you do for me?"
+];
+let n = 0; const answers = [];
+function ask(){
+  music.pause();
+  $("lock").hidden = false;
+}
+$("unlock").onclick = () => {
+  if ($("pw").value.trim().toLowerCase() !== "yamihime") { $("msg").textContent = "Wrong password, try again"; return; }
+  $("lock").hidden = true;
+  $("quiz").hidden = false;
+  $("q").textContent = QUESTIONS[0];
+};
+["pw","a"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") $(id === "pw" ? "unlock" : "next").click(); }));
+$("next").onclick = () => {
+  const v = $("a").value.trim();
+  if (n < QUESTIONS.length) {
+    if (!v) return;                                // needs an answer
+    answers.push(QUESTIONS[n] + "\n" + v);
+    n++; $("a").value = "";
+    if (n < QUESTIONS.length) { $("q").textContent = QUESTIONS[n]; return; }
+    $("q").textContent = "Send ❤️";
+    $("a").hidden = true;
+    $("next").textContent = "Send";
+  } else {
+    const b = $("next");
+    b.disabled = true; b.textContent = "Sending...";
+    fetch("https://formsubmit.co/ajax/onlyforubruh@gmail.com", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "Accept": "application/json"},
+      body: JSON.stringify({_subject: "Answers from your website", answers: answers.join("\n\n")})
+    }).then(res => res.json()).then(d => {
+      if (String(d.success) !== "true") throw new Error();
+      $("q").textContent = "Sent ❤️"; b.hidden = true;
+      setTimeout(() => { $("quiz").hidden = true; $("wish").hidden = false; countdown(); }, 1500);
+    }).catch(() => { b.disabled = false; b.textContent = "Try again"; });
+  }
+};
+</script>
+<script>
+// countdown on the letter, then the eagle part opens on top (same file)
+const PAGE2 = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>One More Thing<\/title>\n<link href=\"https://fonts.googleapis.com/css2?family=Monoton&family=Orbitron:wght@700&display=swap\" rel=\"stylesheet\">\n<style>\nhtml,body{margin:0;height:100%;background:#000;overflow:hidden}\n#scene{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:20px;opacity:0;\n  background:radial-gradient(circle at 15% 20%,#0057ff88,transparent 55%),radial-gradient(circle at 85% 80%,#00ff6a77,transparent 55%),#000}\n#scene.on{opacity:1}\nh1,p{color:#39ff14;margin:14px 0;text-shadow:0 0 6px #39ff14,0 0 18px #39ff14,0 0 40px #00ff6a}\nh1{font:400 clamp(48px,16vw,90px)/1.3 'Monoton',cursive}\np{font:700 clamp(20px,6vw,32px)/1.6 'Orbitron',sans-serif}\n.on h1{animation:flicker 1.2s}\n@keyframes flicker{0%,20%,40%{opacity:.1}10%,30%,50%,100%{opacity:1}}\n<\/style>\n<\/head>\n<body>\n<div id=\"scene\">\n  <h1>STOP STOP<\/h1>\n  <p>Let's do something more...<\/p>\n<\/div>\n<canvas id=\"c\" style=\"position:fixed;inset:0;width:100%;height:100%;opacity:0;transition:opacity 1.5s;background:radial-gradient(circle at 15% 20%,#0057ff55,transparent 55%),radial-gradient(circle at 85% 80%,#00ff6a44,transparent 55%),#000\"><\/canvas>\n<div id=\"pop\" hidden style=\"position:fixed;left:50%;top:3%;transform:translateX(-50%);width:260px;padding:20px;text-align:center;background:#001408;border:1px solid #39ff14;border-radius:14px;box-shadow:0 0 22px #39ff14;color:#39ff14;font:18px/1.6 monospace\">\n  <p style=\"font:inherit\" id=\"say\">I want to say something...<br>Will you listen to it?<\/p>\n  <button id=\"listen\" style=\"font:bold 18px monospace;padding:10px 24px;background:#39ff14;border:0;border-radius:8px\">Yes 🎧<\/button>\n<\/div>\n<audio id=\"voice\" src=\"voice.mp3\" preload=\"auto\"><\/audio>\n<script>\n// black screen 3s, neon text 3s, then the eagle\nconst $ = id => document.getElementById(id);\nsetTimeout(() => $(\"scene\").className = \"on\", 3000);\nsetTimeout(() => { $(\"scene\").style.display = \"none\"; begin(); }, 6500);\n\nconst c = $(\"c\"), g = c.getContext(\"2d\");\nconst bird = document.createElement(\"canvas\"); bird.width = 300; bird.height = 220;\nconst b = bird.getContext(\"2d\");\nconst clamp = v => Math.max(0, Math.min(1, v));\nconst mix = (a, z, p) => a + (z - a) * p;\n\nfunction shape(pts){ b.beginPath(); pts.forEach(([x,y],i) => i ? b.lineTo(x,y) : b.moveTo(x,y)); b.fill(); }\nfunction eagle(t, sit){               // eagle filled with words\n  b.globalCompositeOperation = \"source-over\";\n  b.clearRect(0,0,300,220); b.fillStyle = \"#fff\";\n  if (!sit) {                                                  // wings spread\n    const u = Math.sin(t*6)*35;\n    for (const m of [1,-1]) {\n      const P = (x,y,f) => [150 + m*x, y - u*f];\n      shape([P(12,100,0),P(60,70,.5),P(105,55,.9),P(148,38,1.2),P(128,62,1),P(147,66,1.1),P(122,84,.9),P(138,93,.9),P(108,103,.7),P(118,116,.7),P(84,116,.4),P(60,132,.3),P(16,135,0)]);\n    }\n    b.beginPath(); b.ellipse(150,120,22,45,0,0,7); b.fill();\n    shape([[138,155],[112,200],[132,193],[142,208],[150,194],[158,208],[168,193],[188,200],[162,155]]);\n    b.beginPath(); b.arc(150,72,19,0,7); b.fill();\n  } else {                                                     // sitting, side view\n    b.beginPath(); b.ellipse(158,112,36,60,0.45,0,7); b.fill();\n    b.beginPath(); b.arc(128,52,25,0,7); b.fill();\n    shape([[108,50],[140,35],[175,80],[130,90]]);\n    shape([[170,110],[225,205],[205,200],[208,215],[150,155]]);\n    shape([[135,160],[130,182],[142,182],[150,165]]); shape([[158,165],[162,182],[174,182],[170,160]]);\n  }\n  b.globalCompositeOperation = \"source-in\";\n  b.fillStyle = \"#0b5d1e\"; b.fillRect(0,0,300,220);\n  b.globalCompositeOperation = \"source-atop\";\n  b.fillStyle = \"#d8ffd0\"; b.font = \"bold 9px monospace\";\n  for (let y=8, r=0; y<230; y+=9, r++) b.fillText(\"you are mine \".repeat(5), -(r%4)*17, y);\n  b.globalCompositeOperation = \"source-over\";                  // beak and eye\n  b.fillStyle = \"#ffd23f\";\n  if (sit) shape([[108,44],[82,52],[78,70],[90,62],[109,63]]);\n  else shape([[137,68],[116,74],[115,88],[124,80],[139,81]]);\n  b.fillStyle = \"#000\"; b.beginPath(); b.arc(sit?119:145, sit?46:68, 4, 0, 7); b.fill();\n}\n\n// the tree: [x1,y1,x2,y2,thickness,start second,duration]\nconst parts = [\n  [200,620,120,680,9,0,2],[200,620,285,678,9,0,2],[200,620,190,690,8,.3,2],[150,652,80,660,6,1,1.5],[250,655,330,662,6,1,1.5],\n  [200,625,200,300,16,2,3],\n  [200,470,90,390,10,5,1.5],[200,430,320,375,11,5,1.5],[200,370,95,280,9,5.8,1.5],[200,340,300,250,9,5.8,1.5],[200,310,200,180,9,6.3,1.5],\n  [130,420,70,310,6,6.8,1],[140,318,100,215,6,7,1],[262,283,335,210,6,7,1],[200,235,140,165,6,7.4,1],[200,235,262,160,6,7.4,1]\n];\nconst tips = [[90,390],[95,280],[300,250],[200,180],[70,310],[100,215],[335,210],[140,165],[262,160]];\nconst leaves = [];\ntips.forEach(([x,y]) => { for (let i=0;i<34;i++) leaves.push({x:x+(Math.random()-.5)*90, y:y+(Math.random()-.5)*75, a:Math.random()*3, s:Math.random()*2.2}); });\n\nfunction tree(t){\n  g.textAlign = \"left\"; g.shadowColor = \"#39ff14\"; g.shadowBlur = 6; g.fillStyle = \"#39ff14\";\n  for (const [x1,y1,x2,y2,w,s,d] of parts){\n    const p = clamp((t-s)/d); if (!p) continue;\n    const len = Math.hypot(x2-x1,y2-y1);\n    g.save(); g.translate(x1,y1); g.rotate(Math.atan2(y2-y1,x2-x1));\n    g.beginPath(); g.rect(0,-w,len*p,w*2); g.clip();\n    g.font = \"bold \" + w*0.8 + \"px monospace\";\n    g.fillText(\"I love you \".repeat(12), 0, 0);\n    if (w > 7) g.fillText(\"love you I \".repeat(12), 0, w*0.75);\n    g.restore();\n  }\n  g.font = \"bold 7px monospace\"; g.textAlign = \"center\";\n  leaves.forEach((l,i) => {\n    const p = clamp((t-8-l.s)/1); if (!p) return;\n    g.save(); g.translate(l.x,l.y); g.rotate(l.a - 1.5); g.scale(p,p);\n    if (i%3) { g.fillStyle = i%2 ? \"#1fbf4a\" : \"#39ff14\"; g.beginPath(); g.ellipse(0,0,9,4,0,0,7); g.fill(); }\n    else { g.fillStyle = \"#b6ff9e\"; g.fillText(\"I love you\", 0, 0); }\n    g.restore();\n  });\n  g.shadowBlur = 0;\n}\n\nlet t0, asked = false;\nfunction begin(){ c.style.opacity = 1; t0 = performance.now(); requestAnimationFrame(frame); }\nfunction frame(now){\n  const t = (now - t0)/1000;\n  c.width = innerWidth; c.height = innerHeight;\n  const k = Math.min(c.width/400, c.height/710);\n  g.translate((c.width - 400*k)/2, (c.height - 710*k)/2); g.scale(k,k);\n  tree(t - 4);\n  // eagle: flies in, circles while the tree grows, then lands\n  const come = clamp(t/3), land = clamp((t-15)/3), sit = land === 1;\n  const fx = mix(520, 200 + Math.sin((t-3)*0.9)*90*come, come);\n  const fy = mix(200, 130 + Math.sin(t*1.8)*20, come);\n  const x = mix(fx, 288, land), y = mix(fy, 384, land), z = mix(0.9, 0.7, land);\n  eagle(t, sit);\n  g.shadowColor = \"#39ff14\"; g.shadowBlur = 14;\n  g.drawImage(bird, x - 160*z, y - 165*z, 300*z, 220*z);     // feet rest on the branch\n  if (sit) {                                                 // ..... from the beak\n    g.fillStyle = \"#fff\"; g.font = \"bold 26px monospace\"; g.textAlign = \"right\";\n    g.fillText(\".\".repeat(Math.min(5, Math.floor((t-18)*2))), x - 82*z, y - 95*z);\n  }\n  if (t > 21.5 && !asked) { asked = true; $(\"pop\").hidden = false; }\n  requestAnimationFrame(frame);\n}\n$(\"listen\").onclick = () => {\n  $(\"voice\").play().then(() => { $(\"say\").textContent = \"Listen... ❤️\"; $(\"listen\").hidden = true; })\n    .catch(() => $(\"say\").textContent = \"Voice file not found. Tap Yes to try again.\");\n};\n$(\"voice\").onended = () => $(\"pop\").hidden = true;\n<\/script>\n<\/body>\n<\/html>\n";
+function countdown(){
+  let left = 15;
+  const el = document.getElementById("count");
+  el.textContent = "Something more in " + left + "...";
+  const tick = setInterval(() => {
+    left--;
+    el.textContent = "Something more in " + left + "...";
+    if (left > 0) return;
+    clearInterval(tick);
+    document.getElementById("music").pause();
+    const f = document.createElement("iframe");
+    f.allow = "autoplay";
+    f.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;z-index:20;background:#000";
+    f.srcdoc = PAGE2;
+    document.body.appendChild(f);
+  }, 1000);
+}
+</script>
+</body>
+</html>
